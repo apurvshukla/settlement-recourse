@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "settlement_recourse"
+version = "0.1.0"
+description = "The Γ diagnostic for adjustable-robust electricity market clearing: quantify how far a mechanism's implicit recourse selection lies from the joint-hedge optimum."
+authors = [
+    {name = "Apurv Shukla", email = "apurv3894@gmail.com"},
+    {name = "Le Xie"},
+    {name = "P. R. Kumar"},
+]
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.9"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = [
+    "numpy>=1.22",
+    "scipy>=1.9",
+]
+
+[project.optional-dependencies]
+solver = ["cvxpy>=1.4"]
+network = ["pandapower>=2.14"]
+test = ["pytest>=7.0", "pytest-cov"]
+dev = ["settlement_recourse[solver,network,test]", "black", "ruff"]
+
+[project.scripts]
+settlement-recourse = "settlement_recourse.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/apurv3894/settlement-recourse"
+Paper = "https://arxiv.org/abs/PLACEHOLDER"
+Issues = "https://github.com/apurv3894/settlement-recourse/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --strict-markers"
