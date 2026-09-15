@@ -2,17 +2,31 @@
 
 The Γ diagnostic for adjustable-robust electricity market clearing.
 
-**One-sentence version.** Given any adjustable-robust dispatch mechanism (prices `λ`, recourse `K`), this package computes `Γ_M = H(λ, K_M) / H(λ, K*_joint)`, the ratio of the mechanism's aggregate hedge cost to the joint-hedge-optimal aggregate cost at the same prices. `Γ_M ≥ 1`, with equality iff the mechanism's implicit `K`-selection solves the joint-hedge convex program.
+**One-sentence version.** Given an adjustable-robust dispatch mechanism (prices `λ`, recourse `K`, and the dispatch they were produced at), this package computes `Γ_M = H(λ, K_M) / H(λ, K*)`, the ratio of the mechanism's aggregate hedge cost to the smallest aggregate hedge cost achievable at the same prices with recourse the mechanism was itself allowed to use. `Γ_M ≥ 1`, with equality iff the mechanism's `K` is hedge-optimal.
 
 ## Why this exists
 
-Adjustable-robust dispatch codes typically select the recourse matrix `K` by minimizing deployment cost alone, treating settlement as downstream accounting. Under strictly convex offer costs (quadratic bids, convex-hull relaxations, smoothed piecewise-linear approximations — the direction every major ISO is moving in) this is mathematically incorrect: settlement depends on `K` at second order in the uncertainty, and the aggregate hedge cost of any mechanism satisfying realization-independence + individual rationality + budget balance is
+Adjustable-robust dispatch codes typically select the recourse matrix `K` by minimizing deployment cost alone, treating settlement as downstream accounting. But the aggregate hedge cost of any mechanism satisfying realization-independence, individual rationality and budget balance is, on the box `{|δ_b| ≤ s_b}`,
 
 ```
-H(λ, K) = σ_E(λ) + (1/2) ε² Σ_i a_i* ||K_i||₂² + o(ε²).
+H(λ, K) = σ(λ; K) + ½ Σ_i a_i* (Σ_b s_b |K_ib|)² + o(s²),     σ(λ; K) = Σ_b s_b |[(I − S K)ᵀ λ]_b|
 ```
 
-The efficiency ratio `Γ_M` is a **drop-in diagnostic**: computing it requires (i) solving one convex program of the same size as the mechanism's own dispatch, at the mechanism's own prices, and (ii) evaluating `H` at two `K` values. No access to the mechanism's internal optimization objective is needed.
+and **both** terms depend on `K`. The solvency term `σ(λ; K)` does so whenever nodal prices separate locationally; the curvature term does so whenever offers are strictly convex (`a_i* = C_i''(g_i*) > 0`). Piecewise-linear offers remove only the second.
+
+`Γ_M` is a **drop-in diagnostic**: it needs one convex program per period at the mechanism's own prices, plus two evaluations of `H`. No access to the mechanism's internal objective is needed.
+
+## The benchmark must be held to the mechanism's margins
+
+`K*` ranges over balance **and** the mechanism's robust generation, ramp and line margins, evaluated at its nominal dispatch (`benchmark="matched"`, the default). Dropping the margins (`benchmark="balance_only"`) lets `K*` use participation factors the mechanism may not use; on the IEEE-24/118 cases in the paper that overstates `Γ` by one to two orders of magnitude. The relaxed variant is kept for comparison only.
+
+`diagnose` enforces the conditions under which `Γ` means something:
+
+- the mechanism's own `K` must satisfy the margins you declare, or it raises (the constraint set would not describe your code);
+- the benchmark solve must terminate `optimal`, and the returned `K*` must satisfy the margins, or it raises;
+- `Γ < 1` is impossible for a correct benchmark, so it raises rather than report one.
+
+Solvers: Gurobi (simplex) if installed, else CLARABEL with tightened tolerances. At a robust dispatch the mechanism's `K` usually sits on the boundary of every margin family, which makes the benchmark degenerate; default-tolerance interior-point solves stop at `optimal_inaccurate` and are rejected.
 
 ## Quickstart
 
@@ -24,50 +38,42 @@ pip install settlement_recourse[solver]
 import numpy as np
 from settlement_recourse import diagnose
 
-# Your mechanism's outputs at some operating point:
-lam = np.array([[75.0], [105.0]])              # (n_b, T) nodal prices
-K   = np.array([[[0.5]], [[0.5]]])             # (n_g, n_b, T) affine recourse
-S   = np.eye(2)                                # (n_b, n_g) bus-generator map
-H   = np.array([[1.0, -1.0]])                  # (m, n_b) PTDF matrix
-F   = np.array([100.0])                        # (m,) line limits
-a   = np.array([0.5, 0.5])                     # (n_g,) cost curvatures a_i* = C_i''(g_i*)
+# Your mechanism's outputs at an operating point (2 buses, 2 generators, 1 hour):
+lam = np.array([[75.0], [105.0]])      # (n_b, T) nodal prices
+K   = np.full((2, 2, 1), 0.5)          # (n_g, n_b, T) affine recourse
+S   = np.eye(2)                        # (n_b, n_g) bus-generator map
+H   = np.array([[1.0, -1.0]])          # (m, n_b) PTDF
+F   = np.array([100.0])                # (m,) line limits
+a   = np.array([0.3, 0.7])             # (n_g,) curvatures a_i* = C_i''(g_i*)
 
-result = diagnose(
-    lam=lam, K=K,
-    cost_curvatures=a,
-    eps=5.0,
-    ptdf=H, S=S, line_limits=F,
-)
+# ...and the dispatch it was produced at: the benchmark K* is held to the
+# same robust margins, evaluated here.
+g_star = np.array([[60.0], [40.0]])    # (n_g, T) nominal dispatch
+demand = np.array([[40.0], [60.0]])    # (n_b, T) -> nominal flows H (S g* - d)
+pmax   = np.array([100.0, 100.0])      # (n_g,) capacities
 
-print(result.report())
-# Γ         : 1.0000
-# Δ_settle  : 0.0000
-# Verdict   : mechanism's K-selection is joint-hedge-optimal.
+result = diagnose(lam=lam, K=K, cost_curvatures=a, eps=5.0,
+                  ptdf=H, S=S, line_limits=F,
+                  g_star=g_star, demand=demand, generation_upper=pmax)
+print(result.report("uniform split"))
 ```
 
-## Bring-your-own-mechanism
-
-The package assumes you already have a way to produce `(λ, K)` from your own dispatch code. It does not solve your dispatch problem; it only evaluates your dispatch problem's output against the joint-hedge objective forced by the characterization theorem.
-
-Example: benchmarking three published policies on IEEE-24:
-
-```python
-from settlement_recourse import benchmark, load_ieee_case
-
-case = load_ieee_case("ieee24")
-
-results = benchmark([
-    ("Deployment-cost-min K", deployment_cost_min_K(case)),
-    ("Inverse-curvature K",  inverse_curvature_K(case)),
-    ("IR-AD (this paper)",   ir_ad_K(case)),
-], case=case)
-
-results.summary()
-# Mechanism                Γ        Δ_settle ($/hr)   Verdict
-# Deployment-cost-min K   1.083     4210.7            gap on 12/24 generators
-# Inverse-curvature K     1.024     1245.9            gap concentrated on lines {5, 11}
-# IR-AD (this paper)      1.001       48.2            near-optimal
 ```
+Benchmark : held to the mechanism's robust margins
+Γ         : 13.0000
+Δ_settle  : 150.00
+H_M       : linear=150.00  quadratic=12.50
+H_opt     : linear=0.00  quadratic=12.50
+Verdict   : uniform split's K-selection has large settlement gap (1200.0%); no generator concentration.
+```
+
+The margins in this toy are slack, so `K*` assigns each bus's deviation to the generator at that bus and removes the solvency term entirely; the uniform split cannot. Where the margins bind, they limit how far `K*` can move. In the paper's IEEE-24 and IEEE-118 cases they pin the solvency term exactly, and a deployment-cost rule comes within 3–7% of the hedge optimum in five of eight cases.
+
+Pass `unc_scale` (per-bus radii) instead of `eps`, `ramp_limits` with `g_prev`/`g_initial` for ramp margins, and `flows` (the mechanism's nominal flows) instead of `demand` when you have them.
+
+## Comparing mechanisms
+
+`benchmark` scores several mechanisms against one case. Mechanisms that differ only in `K` share the case's nominal dispatch; a `Mechanism` produced at a different dispatch carries its own `g_star` (and `flows`). See `examples/01_two_bus_diagnostic.py` (three participation-factor rules on the 2-bus toy) and `examples/02_custom_mechanism.py` (bring your own `K`). `load_ieee_case` returns network data only; add your dispatch before scoring.
 
 ## What the package does *not* do
 
@@ -79,16 +85,16 @@ results.summary()
 
 If you use this package, please cite:
 
-> Shukla, A., Xie, L., & Kumar, P. R. (2026). *Settlement-Aware Affine Recourse*. IEEE Transactions on Power Systems.
+> Shukla, A., Xie, L., & Kumar, P. R. (2026). *Settlement-Aware Affine Recourse*. Preprint.
 
 BibTeX:
 
 ```bibtex
-@article{shukla2026settlement,
-  title   = {Settlement-Aware Affine Recourse},
-  author  = {Shukla, Apurv and Xie, Le and Kumar, P. R.},
-  journal = {IEEE Transactions on Power Systems},
-  year    = {2026},
+@misc{shukla2026settlement,
+  title  = {Settlement-Aware Affine Recourse},
+  author = {Shukla, Apurv and Xie, Le and Kumar, P. R.},
+  year   = {2026},
+  note   = {Preprint},
 }
 ```
 

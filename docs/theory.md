@@ -22,8 +22,10 @@ nominal dispatch).
 
 `M ∈ 𝔐_C` iff `M` satisfies:
 
-**A1. Realization-independence.** `λ` and `U` are forecast-measurable
-(depend only on the day-ahead forecast, not on the realized `δ`).
+**A1. Realization-independence.** `λ`, `U` and the generator-side transfer schedule
+`τ` are forecast-measurable. (`τ` must be included: the additivity step of the
+theorem sizes each instrument by its own worst case precisely because none of
+them can be indexed to the realization.)
 
 **A2. Individual rationality.** ISO solvency `S^en(δ) + τ^net ≥ 0` and
 generator compensation `Π_i(δ) + τ_i ≥ Π_i(0)` hold for every `δ ∈ 𝓔`.
@@ -32,14 +34,24 @@ generator compensation `Π_i(δ) + τ_i ≥ Π_i(0)` hold for every `δ ∈ 𝓔
 
 ## The theorem
 
-Under interior KKT at `δ = 0`, every `M ∈ 𝔐_C` has aggregate hedge cost
+Under interior KKT at `δ = 0`, every `M ∈ 𝔐_C` has aggregate hedge cost, on the
+box `𝓔 = {|δ_b| ≤ s_b}`,
 
 ```
-𝓗(λ, K) = σ_𝓔(λ) + (1/2) ε² Σ_i a_i* ‖K_i‖₂² + o(ε²),
+𝓗(λ, K) = σ_𝓔(λ; K) + ½ Σ_i a_i* (Σ_b s_b |K_ib|)² + o(s²),
+σ_𝓔(λ; K) = Σ_b s_b |[(I − S K)ᵀ λ]_b|,
 ```
 
-independent of the transfer schedule `τ`. This is the object the package
-computes as `evaluate_H(lam, K, cost_curvatures, eps, S)`.
+independent of the transfer schedule `τ`. The curvature term uses the weighted
+row ℓ₁ norm squared because, by Hölder, `max_{|δ_b| ≤ s_b} |K_i δ| = Σ_b s_b |K_ib|`:
+a transfer covering the deficit at every realization is sized by that norm. A
+scalar radius `ε` is the case `s_b = ε`. This is the object the package computes
+as `evaluate_H(lam, K, cost_curvatures, eps, S)` (or `unc_scale=s` for per-bus radii).
+
+Both terms depend on `K`. The solvency term does so whenever prices separate
+locationally; it vanishes identically for uniform prices `λ ∈ span(1)`, since
+balance gives `Kᵀ 1 = 1`. The curvature term does so whenever offers are
+strictly convex.
 
 Pareto-optimal `M ∈ 𝔐_C` (over `{U, Σ τ_i, ISO surplus}`) selects
 
@@ -47,7 +59,11 @@ Pareto-optimal `M ∈ 𝔐_C` (over `{U, Σ τ_i, ISO surplus}`) selects
 K_M* ∈ argmin_K 𝓗(λ_M, K)  s.t.  balance + robust feasibility.
 ```
 
-This is the object `solve_joint_hedge_K(...)` computes.
+This is the object `solve_joint_hedge_K_matched(...)` computes: robust feasibility
+means the mechanism's own generation, ramp and line margins at its nominal
+dispatch. `solve_joint_hedge_K(...)` drops the margins and is kept for comparison
+only -- the unconstrained minimizer can use recourse the mechanism may not, which
+overstates `Γ`.
 
 ## The diagnostic
 
@@ -55,14 +71,17 @@ This is the object `solve_joint_hedge_K(...)` computes.
 Γ_M = 𝓗(λ_M, K_M) / 𝓗(λ_M, K_M*)
 ```
 
-- `Γ_M ≥ 1` by construction (`K_M*` is the minimizer).
+- `Γ_M ≥ 1` by construction: `K_M` lies in the benchmark's feasible set and
+  `K_M*` minimizes over it. `diagnose` checks the first and refuses to report
+  `Γ` when the mechanism's `K` violates the declared margins.
 - `Γ_M = 1` iff `K_M` solves the joint-hedge program.
 - `Γ_M > 1` measures the fraction of aggregate hedge cost the mechanism
   leaves on the table by selecting `K` from an objective that omits a
   settlement-side term.
-- In the piecewise-linear-cost limit (`a_i* → 0`), `Γ_M → 1` for every `M`
-  in `𝔐_C`. Settlement dependence on `K` is a strictly-convex-offer
-  phenomenon.
+- Piecewise-linear offers (`a_i* → 0`) remove the curvature term but not the
+  solvency term, so `Γ_M → 1` does **not** follow in general. Only when the
+  solvency term is itself `K`-invariant -- e.g. uniform prices -- does every
+  admissible `K` attain `Γ_M = 1`.
 
 ## When Γ is well-defined
 

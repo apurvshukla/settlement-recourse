@@ -5,9 +5,12 @@ learned policy — and want to know: at your operating point, how close is your
 implicit K-selection to the joint-hedge optimum?
 
 Pattern:
-    1. Run your dispatch and extract (lam, K).
-    2. Wrap it in a Mechanism.
-    3. Compare against reference rules with `benchmark`.
+    1. Run your dispatch and extract (lam, K) and its nominal dispatch g_star
+       (plus nominal flows, or put the demand in the case).
+    2. Wrap it in a Mechanism (pass g_star/flows if it differs from the case's).
+    3. Compare against reference rules with `benchmark`.  The benchmark K* is
+       held to your code's robust margins at that dispatch; if your K violates
+       the margins you declared, diagnose refuses to report Γ.
 
 Requires: pip install settlement_recourse[solver]
 """

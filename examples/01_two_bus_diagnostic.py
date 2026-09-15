@@ -1,21 +1,22 @@
 """Example 1: Γ diagnostic on the paper's 2-bus toy.
 
-Compare three participation-factor rules (all industry-standard "scalar per
-generator" K):
+Compare three participation-factor rules (all "scalar per generator" K,
+K_{i,b} = k_i regardless of bus b):
     - deployment-cost-minimizing (all mass on the cheapest gen)
     - inverse-curvature spread (default in robust-OPF codes)
     - proportional (uniform participation)
 
-All three are structurally scalar-per-generator: K_{i,b} = k_i regardless of
-bus b. The joint-hedge program solves for a bus-dependent K with full
-flexibility, and typically finds a much better minimizer. Large Γ values
-here are the paper's point: participation-factor rules leave settlement
-money on the table because they cannot bus-tailor the recourse response.
+Each is scored against the joint-hedge benchmark K* held to the same robust
+generation, ramp and line margins at the case's nominal dispatch -- the
+recourse the rules themselves were allowed to use.  Γ = 1 means the rule is
+already hedge-optimal there; Γ - 1 is the fraction of aggregate hedge cost it
+leaves on the table.
 
-To make the comparison structurally fair (both sides constrained to
-scalar-per-gen), see how the closed-form 2-bus threshold from Proposition
-prop:sparsification-body applies — that's the joint-hedge optimum WITHIN
-the scalar class, and Γ against it is O(1) rather than double-digit.
+On this toy the margins are slack, so K* is free to tailor recourse bus by
+bus and drive the solvency term to zero, which no scalar-per-generator rule
+can do: the gaps come out large.  At a robust dispatch where the margins
+bind -- the IEEE cases in the paper -- they pin the solvency term and the gap
+left by a deployment-cost rule is a few percent in most regimes.
 
 Requires: pip install settlement_recourse[solver]
 """

@@ -10,7 +10,9 @@ Public API
         DiagnosticResult,       # result type with report()/to_dict()
         BenchmarkResult,        # result type for cross-mechanism runs
         evaluate_H,             # low-level: aggregate hedge cost at (lam, K)
-        solve_joint_hedge_K,    # low-level: joint-hedge convex program
+        solve_joint_hedge_K_matched,  # low-level: benchmark held to the mechanism's margins
+        solve_joint_hedge_K,    # low-level: balance-only benchmark (relaxed; comparison only)
+        margin_residual,        # low-level: does a K satisfy the margins?
     )
 
     from settlement_recourse.networks import load_ieee_case
@@ -23,11 +25,15 @@ from settlement_recourse.core import (
     diagnose,
     DiagnosticResult,
 )
-from settlement_recourse.joint_hedge import solve_joint_hedge_K
+from settlement_recourse.joint_hedge import (
+    margin_residual,
+    solve_joint_hedge_K,
+    solve_joint_hedge_K_matched,
+)
 from settlement_recourse.mechanisms import Mechanism
 from settlement_recourse.benchmark import benchmark, BenchmarkResult
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "diagnose",
@@ -37,5 +43,7 @@ __all__ = [
     "BenchmarkResult",
     "evaluate_H",
     "solve_joint_hedge_K",
+    "solve_joint_hedge_K_matched",
+    "margin_residual",
     "__version__",
 ]

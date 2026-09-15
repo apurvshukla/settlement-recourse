@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "settlement_recourse"
-version = "0.1.0"
+version = "0.2.0"
 description = "The Γ diagnostic for adjustable-robust electricity market clearing: quantify how far a mechanism's implicit recourse selection lies from the joint-hedge optimum."
 authors = [
     {name = "Apurv Shukla", email = "apurv3894@gmail.com"},
@@ -40,9 +40,9 @@ dev = ["settlement_recourse[solver,network,test]", "black", "ruff"]
 settlement-recourse = "settlement_recourse.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/apurv3894/settlement-recourse"
+Homepage = "https://github.com/apurvshukla/settlement-recourse"
 Paper = "https://arxiv.org/abs/PLACEHOLDER"
-Issues = "https://github.com/apurv3894/settlement-recourse/issues"
+Issues = "https://github.com/apurvshukla/settlement-recourse/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
