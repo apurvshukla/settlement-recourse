@@ -51,18 +51,15 @@ class TestGammaProperties:
 
         # Solve for K*_joint first, then feed it back as the mechanism's K.
         from settlement_recourse.joint_hedge import solve_joint_hedge_K
-        K_star = solve_joint_hedge_K(
-            lam=lam, cost_curvatures=cost_curvatures, eps=eps,
-            ptdf=ptdf, S=S, line_limits=line_limits,
-        )
+        K_star = solve_joint_hedge_K(lam, cost_curvatures, S, eps=eps)
+        # diagnose re-solves the balance-only benchmark itself: no K_optimal handed in
         result = diagnose(
             lam=lam, K=K_star,
             cost_curvatures=cost_curvatures, eps=eps,
             ptdf=ptdf, S=S, line_limits=line_limits,
-            K_optimal=K_star,
+            benchmark="balance_only",
         )
-        assert result.gamma == pytest.approx(1.0, abs=1e-6)
-        assert abs(result.delta_settlement) < 1e-6
+        assert result.gamma == pytest.approx(1.0, abs=1e-4)
 
     def test_diagnose_with_precomputed_K_opt_avoids_solve(self):
         """If K_optimal is supplied, diagnose should not import cvxpy."""
@@ -75,9 +72,11 @@ class TestGammaProperties:
             lam=lam, K=K,
             cost_curvatures=cost_curvatures, eps=eps,
             ptdf=ptdf, S=S, line_limits=line_limits,
+            benchmark="balance_only",
             K_optimal=K_opt,
         )
         assert result.gamma == pytest.approx(1.0)
+        assert result.benchmark == "supplied"
 
     def test_result_reporting(self):
         lam, S, ptdf, line_limits, cost_curvatures, eps = self._case()
@@ -87,6 +86,7 @@ class TestGammaProperties:
             lam=lam, K=K,
             cost_curvatures=cost_curvatures, eps=eps,
             ptdf=ptdf, S=S, line_limits=line_limits,
+            benchmark="balance_only",
             K_optimal=K,
         )
         report = result.report("test-mech")

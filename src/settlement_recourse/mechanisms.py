@@ -44,6 +44,13 @@ class Mechanism:
     K: np.ndarray
     description: str = ""
     metadata: dict = field(default_factory=dict)
+    # Dispatch context for the matched benchmark (margins are evaluated at the
+    # mechanism's own nominal dispatch).  Shapes: g_star (n_g, T), flows (m, T),
+    # g_prev (n_g, T), g_initial (n_g,).
+    g_star: Optional[np.ndarray] = None
+    flows: Optional[np.ndarray] = None
+    g_prev: Optional[np.ndarray] = None
+    g_initial: Optional[np.ndarray] = None
 
     def __post_init__(self):
         if self.lam.ndim != 2:

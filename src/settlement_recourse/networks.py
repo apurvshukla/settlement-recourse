@@ -19,7 +19,12 @@ def two_bus_case(
     line_limit: float = 100.0,
     T: int = 1,
 ) -> dict:
-    """A minimal 2-bus, 2-generator, 1-line testbed matching the paper's toy example."""
+    """A minimal 2-bus, 2-generator, 1-line testbed matching the paper's toy example.
+
+    Includes a nominal dispatch (demand, g_star, generation_upper) so the
+    matched benchmark can be evaluated: recourse rules that differ only in K
+    share it.
+    """
     n_b, n_g, m = 2, 2, 1
     S = np.eye(2)                    # gen i at bus i
     ptdf = np.array([[1.0, -1.0]])   # single line, PTDF row
@@ -36,6 +41,9 @@ def two_bus_case(
         "eps": eps,
         "lam": lam_arr,
         "T": T,
+        "demand": np.array([[40.0], [60.0]]).repeat(T, axis=1),
+        "g_star": np.array([[60.0], [40.0]]).repeat(T, axis=1),
+        "generation_upper": np.array([100.0, 100.0]),
     }
 
 
@@ -60,6 +68,9 @@ def three_bus_ring_case(eps: float = 5.0) -> dict:
         "eps": eps,
         "lam": np.array([[50.0], [80.0], [40.0]]),
         "T": 1,
+        "demand": np.array([[30.0], [50.0], [20.0]]),
+        "g_star": np.array([[40.0], [20.0], [40.0]]),
+        "generation_upper": np.array([80.0, 60.0, 80.0]),
     }
 
 

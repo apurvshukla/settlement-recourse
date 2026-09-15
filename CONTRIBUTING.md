@@ -7,7 +7,7 @@ the referenced paper), not a general dispatch framework.
 ## Development setup
 
 ```bash
-git clone https://github.com/apurv3894/settlement-recourse
+git clone https://github.com/apurvshukla/settlement-recourse
 cd settlement-recourse
 pip install -e ".[dev]"
 pytest
